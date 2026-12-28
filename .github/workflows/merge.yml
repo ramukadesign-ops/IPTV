@@ -1,0 +1,35 @@
+name: Merge IPTV
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/merge.yml'
+  schedule:
+    - cron: '0 5 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Merge playlists
+        run: |
+          echo '#EXTM3U' > playlist.m3u
+          for country in gr al xk; do
+            curl -fsSL "https://iptv-org.github.io/iptv/countries/${country}.m3u" -o "${country}.m3u"
+            sed '/^#EXTM3U/d' "${country}.m3u" >> playlist.m3u
+            printf '\n' >> playlist.m3u
+          done
+
+      - name: Save playlist
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add playlist.m3u
+          git diff --cached --quiet || git commit -m "Update IPTV playlist"
+          git push
